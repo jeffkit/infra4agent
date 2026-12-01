@@ -24,6 +24,7 @@
 /recursive-providers/
 /monarbor/
 /hollow/
+/super-loop/
 
 # monarbor 本地覆盖
 mona.local.yaml

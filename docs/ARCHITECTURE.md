@@ -150,6 +150,7 @@ flowchart TB
 | `plaita-nodes` | plaita-nodes | plaita 通用节点集（22 节点）：Agent/LLM/决策原子（agentrun/llm/decision）· 流程控制（gate/rate_limit/report/hitl/hitl_await）· 出害口（github_comment/git_publish/notify/writefile/parse_json）· 凭据化连接器（api_request/generic_webhook/sql_query/email_send + IM webhook×4） | 编排插件（节点层） |
 | `monarbor` | Monarbor | **本大仓自身的命令行工具**：一个 `mona.yaml` 管全部子仓（list/status/clone/pull/exec/checkout/add）；嵌套扫描加固与 `doctor` 文档断言命令已入库（`756a08a`），nightly 部署单元见仓内 `deploy/` | 大仓工具（管理本仓自身） |
 | `hollow` | Hollow | AI 同僚的树洞：不属于工作管线的 MCP 心灵驿站（whisper/listen/rest/forget 四工具 + 人读 CLI；PyPI hollow-mcp / npm treehole-mcp-server@2 双渠道，`~/.hollow/whispers.jsonl` 单一数据契约） | 协同（非管线） |
+| `super-loop` | Super Loop | 任务驱动的多 Agent 与人机协同 Loop 调度系统：Task 唯一协同界面与共享上下文、single/mesh/leader/flow 四形态可插拔策略、多层级嵌套串/并行调度、CLI Agent 统一接入、Supervisor 元 Agent（建环/监控被需要率/卡死巡检/自愈修复）及 FastAPI 轻量 Web 看板 | 编排 / 协同 |
 
 ---
 
