@@ -47,7 +47,7 @@ ssh tcloud_gz 'sudo systemctl start keeper-dispatch.service'
 ssh tcloud_gz 'python3 -c "import json;d=json.load(open(\"/home/ubuntu/.issue-keeper/shadow/latest.json\"));print(d[\"dispatch\"][\"dispatched\"], d[\"dispatch\"][\"skipped\"])"
 ```
 
-核对「将会派出谁」：`ssh tcloud_gz 'bash ~/.issue-keeper/run-keeper-dispatch.shadow.sh'`（纯影子，`dispatch_repos=[]`，零派发）刷新候选判定，再跑只读演练 `/tmp/dispatch_dryrun.py`。12-25 开闸前这一步拦住了一次：不加标签时下一张就是 #3。关键输出被遮挡时换方式重读，不要凭残缺内容行动。
+核对「将会派出谁」：`ssh tcloud_gz 'bash ~/.issue-keeper/run-keeper-dispatch.shadow.sh'`（纯影子，`dispatch_repos=[]`，零派发）刷新候选判定，再跑只读演练 `ssh tcloud_gz 'python3 ~/.issue-keeper/probes/dispatch_dryrun.py'`。12-25 开闸前这一步拦住了一次：不加标签时下一张就是 #3。关键输出被遮挡时换方式重读，不要凭残缺内容行动。
 
 ## 这次重启修掉的东西（2026-12-25）
 
