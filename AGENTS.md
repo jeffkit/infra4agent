@@ -26,6 +26,7 @@
 - `docs/ARCHITECTURE.md` — 分层图与依赖边
 - `docs/DOC_CODE_MAP.md` — 文档映射
 - `docs/ISSUE_FILING_GUIDE.md` — **提 issue 须知**（优先级 / `depends-on` / 证据 / 验收约定；issue-keeper 按正文排期，提报前必读）
+- `docs/STATUS.md` — **当前状态一页纸**（哪些在跑 / 没在跑、未决清单、放量到下一仓的检查清单、实时读数怎么看）
 - `<子仓>/AGENTS.md` — 入仓后读这里（clone 后才有）
 
 ## 开发约定
@@ -65,6 +66,7 @@ monarbor 自身也登记为本仓子仓 `monarbor/`（改工具逻辑就在那�
 ## 当前状态
 
 **当前里程碑：** 23 子仓已登记（含从 ilink-hub 抽离的 im-agentproc、DeepSeek Harness 上游镜像及其仓外插件集 dsh-lavs-integration、编排节点层 plaita-nodes、页面操控层 browser-bridge、公网隧道 tunely、recursive 配套 provider 预设目录 recursive-providers、plaita 的 Golang 引擎 plaita-go 与 Rust 引擎 plaita-rs、AI 同僚的树洞 hollow（PyPI hollow-mcp / npm treehole-mcp-server@2 双渠道），以及本大仓工具 monarbor 自身——已部署 crypto 暴露本机 DSH）；架构文档持续同步。
+**管线与值守现状**（哪些组件在跑、哪些停着、未决事项）以 `docs/STATUS.md` 为准；接手任何跨仓工作前先读它。
 
 ## 深入阅读
 
@@ -73,5 +75,6 @@ monarbor 自身也登记为本仓子仓 `monarbor/`（改工具逻辑就在那�
 | `README.md` | 人类向快速开始 |
 | `docs/ARCHITECTURE.md` | 依赖与典型链路（必读） |
 | `docs/ISSUE_FILING_GUIDE.md` | 提 issue 须知（keeper 管线协作约定，提报前必读） |
+| `docs/STATUS.md` | 当前状态一页纸（在跑 / 停用 / 未决 / 放量检查清单） |
 | `mona.yaml` | 权威子仓清单 |
 | 各子仓 `AGENTS.md` | 仓内导航 |

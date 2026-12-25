@@ -35,6 +35,7 @@ mona.local.yaml
 .onboarding/
 .cursor/
 .workbuddy/
+.playwright-mcp/
 
 # ZCode 本地 session 临时文件（skill 等团队共享资源仍入库）
 .zcode/plans/
@@ -47,6 +48,9 @@ mona.local.yaml
 
 # 独立 git 仓库（未登记 mona.yaml，不入大仓）
 /dsh-web-bridge-integration/
+# 以下两个是否登记进 mona.yaml 待 jeffkit 拍板（super-loop 的远端仓亦未创建）——登记前只在本地
+/super-loop/
+/personal-bot/
 
 # 值守/评审临时方案（plaita 重投事故评审稿，本地留存不入库）
 /.duty-plan-*.md
