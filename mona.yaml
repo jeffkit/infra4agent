@@ -360,3 +360,20 @@ repos:
     dev: main
     test: main
     prod: main
+
+- path: super-loop
+  name: Super Loop
+  repo_url: git@github.com:jeffkit/super-loop.git
+  description: 任务驱动的多 Agent 与人机协同 Loop 调度系统：以 Task 为唯一协同界面与共享上下文，支持
+    single/mesh/leader/flow 四种可插拔闭环形态、多层级嵌套任务树（串行多轮 + 并行 fan-out/join）、
+    CLI Agent 统一接入、Supervisor 元 Agent（建环/监控被需要率/自愈纠偏）及轻量 Web 看板。
+  tech_stack:
+  - Python
+  - FastAPI
+  - SQLite
+  - Typer
+  - CLI
+  branches:
+    dev: main
+    test: main
+    prod: main

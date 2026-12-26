@@ -36,8 +36,9 @@ AI Agent **基础设施逻辑大仓** — 用 [monarbor](https://pypi.org/projec
 | [tunely](https://github.com/jeffkit/tunely) | WebSocket 反向代理隧道：内网服务经公网 HTTPS 可达 |
 | [monarbor](https://github.com/jeffkit/monarbor) | **本大仓自身的命令行工具**：一个 `mona.yaml` 管全部子仓（list/status/clone/pull/exec/checkout/init/add/local） |
 | [hollow](https://github.com/jeffkit/hollow) | AI 同僚的树洞——不属于工作管线的 MCP 心灵驿站（whisper/listen/rest/forget；PyPI hollow-mcp / npm treehole-mcp-server@2 双渠道） |
+| [super-loop](https://github.com/jeffkit/super-loop) | 任务驱动的多 Agent 与人机协同 Loop 调度系统：Task 共享上下文、single/mesh/leader/flow 四形态、多层嵌套串/并行、CLI Agent 统一接入、Supervisor 元 Agent 与轻量 Web 看板 |
 
-分层与依赖关系见架构文档；**清单以 [`mona.yaml`](./mona.yaml) 为准**（本表须与其保持同步，当前 23 个子仓，含大仓工具 monarbor 自身）。
+分层与依赖关系见架构文档；**清单以 [`mona.yaml`](./mona.yaml) 为准**（本表须与其保持同步，当前 24 个子仓，含大仓工具 monarbor 自身）。
 
 ---
 
