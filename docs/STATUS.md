@@ -1,7 +1,7 @@
 # 大仓状态（STATUS）
 
 > 给人和 agent 的「现在是什么状态」一页纸。接手任何跨仓工作前先读这里，再读 `docs/ARCHITECTURE.md`。
-> 最近更新：2026-12-26 午后（issue-keeper 金丝雀在跑；tunely#21 那一轮的教训见「2026-12-26」一节）。本页记**结论与入口**；过程与证据在各链接的 issue / PR 里。
+> 最近更新：2026-12-27 凌晨（两项结构修复上线、issue-keeper 仓去向已定，见「2026-12-27 凌晨」一节；tunely#21 那一轮的教训见「2026-12-26」一节）。本页记**结论与入口**；过程与证据在各链接的 issue / PR 里。
 
 ## 一句话
 
@@ -9,12 +9,14 @@
 
 **2026-12-26 更新**：tunely 的 #24 / #26 已落地并验收关单；#21 放行后落地了，但带着一处认证回归、验收不通过（见下面「2026-12-26」一节），由此定了规矩：**鉴权、发布链路上的单在评审加强之前不交给管线**。issue-keeper 的金丝雀 #36 **没有通过**：两轮都卡在「实现 agent 等自己派出的子智能体」，各撞一次 30 分钟执行总预算，什么都没落地；过程中还查出 **agent 读得到生产 keeper 的密钥**（issue-keeper#38）。该仓的派发配额已在 14:14 收回为 0，管线回到空转。
 
+**2026-12-27 更新**：管线的两个结构性问题已处理——agent 不再带后台子智能体工具（管线里绕开，根因仍在 recursive），执行总预算从 30 分钟放宽到 2 小时；issue-keeper 仓的去向已定：**继续停派，重开条件是有一个真正的执行边界**（recursive 的 `--sandbox policy` 查过，不是读取边界）。密钥轮换 jeffkit 定了暂时不做。
+
 ## 什么在跑、什么停着
 
 | 组件 | 位置 | 状态（2026-12-25） | 备注 |
 |---|---|---|---|
 | plaita console | tcloud_gz `:8323` | 运行，main `19c3cca`（v0.6.3） | DB 迁移到 `0004_outbox_drift_count`；前端产物未重建 |
-| plaita flow worker | tcloud_gz `plaita-flow-worker@tcg1` | 运行，并发 1，队列 `plaita:flow:queue:v2`，已设开机自启 | 拒跑名单 `recursive, ilink-hub, im-agentproc, agentproc, plaita-nodes` |
+| plaita flow worker | tcloud_gz `plaita-flow-worker@tcg1` | 运行，并发 1，队列 `plaita:flow:queue:v2`，已设开机自启；执行总预算 7200s（drop-in `deadline.conf`，12-27 起） | 拒跑名单 `recursive, ilink-hub, im-agentproc, agentproc, plaita-nodes`；agent 档案的工具白名单不含后台子智能体（12-27 起） |
 | issue-keeper 守护进程 | tcloud_gz `issue-keeper-worker` | 运行，main `6222867` | 派发权在 flow（`pipeline_dispatch_owner: flow`），自身只轮询与收尾 |
 | issue-keeper HTTP API | tcloud_gz `:8324` | 运行 | 未改动 |
 | 派发触发器 | tcloud_gz `keeper-dispatch.timer` | **运行**（已设开机自启） | 每 3 分钟触发 `keeper-dispatch.service` → `run-keeper-dispatch.sh` |
@@ -22,7 +24,7 @@
 | Langfuse / ClickHouse | tcloud_gz `~/langfuse-v4/` | **已下线** | compose 只剩 postgres + redis；⚠️ 这两个容器寄存 console 与 keeper 的库，**不可 `down -v`、不可删卷** |
 | 值守自动化 | Mac（ZCode automation）与 `*.disabled-pipeline-stop-20261012` | **停用** | 10-12 停线时一并停的 duty-escalation / patrol / Mac 本地 keeper，未恢复 |
 | 零模型看护 | tcloud_gz cron | 运行 | `watchdog.sh`（keeper 卡轮重启）+ `pipeline_watch.py`（每 10 分钟，四服务拉起 + 读数落盘）+ `cache_warm.py`（每日依赖缓存预热） |
-| 心跳巡检 | ZCode automation「每12小时管线心跳巡检」 | 运行 | 空转期每 12 小时（09:00 / 21:00）；管线有活动时改回每 3 小时（jeffkit 12-26 批准）。读同一份读数做判读，记录写到 `local/status-live.md`（不入库） |
+| 心跳巡检 | ZCode automation「每N小时管线心跳巡检」 | 运行 | 有活动时每 3 小时（12-27 00:15 起）；空转期每 12 小时（09:00 / 21:00）。读同一份读数做判读，记录写到 `local/status-live.md`（不入库） |
 
 **配置要点**（`tcloud_gz:~/.issue-keeper/config.yaml`，改动前的备份在 `~/backups/pipeline-restart-20261225/`）：
 `pipeline_default_agent: glm53-flash`；`pipeline_max_in_flight: 1`；`pipeline_repo_limits` 为 `jeffkit/tunely: 1`、`jeffkit/issue-keeper: 0`（12-26 14:14 从 1 收回，见「下午」一节），其余为 0；`pipeline_priority_issues` 仍钉着 `jeffkit/issue-keeper#36`，但该单已挂 `keeper-ignore`；`console_transient_retry_max: 3`（新增：限流 / 网络类瞬态错误的自动重派上限）；tunely 与 issue-keeper 走宿主流 `self-improve-v2`（其余仓仍绑沙箱流 `self-improve-v2-sbx`）；issue-keeper 没有锁文件，它的门禁和自测都用部署 venv（`~/.venvs/issuekeeper/bin/python -m pytest tests/ -q`，全量 644 项约 77 秒）；screener 走 GLM coding 面（通用面报 1113 余额不足）。
@@ -51,6 +53,38 @@ ssh tcloud_gz 'python3 -c "import json;d=json.load(open(\"/home/ubuntu/.issue-ke
 
 核对「将会派出谁」：`ssh tcloud_gz 'bash ~/.issue-keeper/run-keeper-dispatch.shadow.sh'`（纯影子，`dispatch_repos=[]`，零派发）刷新候选判定，再跑只读演练 `ssh tcloud_gz 'python3 ~/.issue-keeper/probes/dispatch_dryrun.py'`。12-25 开闸前这一步拦住了一次：不加标签时下一张就是 #3。关键输出被遮挡时换方式重读，不要凭残缺内容行动。
 
+## 2026-12-27 凌晨：两项结构修复上线；issue-keeper 仓的去向已定
+
+jeffkit 12-26 晚：「C 的密钥轮换暂时不需要，其他的你来决定」。据此做了下面这些，细节在 `local/status-live.md`。
+
+**修复①：管线 agent 不再带后台子智能体。** recursive 0.8.3 的注册表里没有叫 `agent` 的工具，派子智能体走的是 `run_background` / `check_background` 这一对；它只提供白名单旗标 `--allow-tools`（名单外的工具在 run 之前从注册表移除），没有黑名单，也没有等价的环境变量。所以分两步：
+
+- plaita-nodes PR #23（`5673e96`）：`recursive-direct` 执行器把 agent 档案 env 里的 `RECURSIVE_ALLOW_TOOLS` 透传成 `--allow-tools`（与 `RECURSIVE_MODEL` / `RECURSIVE_MAX_STEPS` 同构，run 与 resume 两条路径都受限）。
+- VM `~/.plaita/agents.json`：两个 recursive 档案（`glm53-flash`、`deepseek-flash`）各加 20 个工具的白名单。流程定义（源码在 recursive 仓）没有动。
+
+上线前实测（VM 临时目录）：带白名单让模型去派子智能体，它回答「本会话没有 `agent` 工具……没有可委派的工具」，几秒内正常返回。**`recursive tools` 子命令不反映白名单**——它打印的是未过滤的注册表，验证要看真跑的进程参数。
+
+**修复②：执行总预算 30 分钟 → 2 小时。** worker drop-in `/etc/systemd/system/plaita-flow-worker@.service.d/deadline.conf`：`PLAITA_EXECUTION_DEADLINE_SECONDS=7200`。没有往更高抬：已观测的正常运行最长 47 分钟；keeper 给各节点的超时之和是 9300 秒，卡死由节点自己的超时先管；台账里若出现「撞预算线」的运行再凭证据上调。
+
+**第一轮验证：tunely#37**（TS 客户端 UDP 转发，00:16:29 派出，execution `7363ce4e…`）。管线拉起的 recursive 进程已带 `--allow-tools`。结局：00:59:02 completed，全程 **42.5 分钟**——按旧的 30 分钟预算，它会在评审阶段被掐掉。实现分两个会话（第一个 200 步、1193 秒，到单会话步数上限被停；第二个 183 步、953 秒接着做完），门禁通过，评审 340 秒通过；第一次推主干被拒（我在它跑的时候合了一个 dependabot PR，主干前进了），流程自己 rebase、重跑门禁后直推成功（`f57f4e8`，15 个文件，+1083 / −25）。台账里三个会话等子智能体的时间都是 0，工具调用没有 `run_background` / `check_background`。
+
+**已验收关单**：逐条对照四条验收条件都成立——vitest 154 个全过（本机与生产 VM 各跑一遍）、`tsc --noEmit` 通过（VM）、端到端实跑通过（真实 py 服务端 × 真实 TS 客户端，三种载荷往返逐字节一致）、`0x03` 帧的跨语言已知向量与 python 编码逐字节一致。验收时发现三处小瑕疵（CHANGELOG 日期写错、一个未用常量、一处缺换行），PR #50 修。keeper 的收尾回评仍不带提交号（issue-keeper#36 那个问题）。
+
+**issue-keeper 仓的去向：继续停派，重开条件 = 有一个真正的执行边界。** 查过 recursive 自带的沙箱档位，结论是不能拿来当解法：
+
+- `--sandbox policy` **不是读取边界**——只是进程内对 shell 命令串做子串黑名单，路径白名单默认为空，文件系统不受限，命令仍以同一系统用户在宿主上执行（源码自己的注释也说主边界是 OS 级沙箱）。
+- `container` / `microvm` 才挡得住，但要非默认的编译特性（发布构建不含），再加本机 Docker 或远端 E2B。
+- 仓里有一条现成但没走通的路：沙箱流 `self-improve-v2-sbx`（13 个仓的绑定还指着它）+ plaita-nodes 的沙箱 driver 子系统——后者就是 plaita-nodes PR #4（`feat/sandbox-drivers`，10 月起一直开着没合），main 上的 `_execute_sandboxed` 是缺 driver 的半截。**重开 issue-keeper 的具体门槛 = 这条路在当前 worker 上合入、部署并实跑验证过。**
+
+在边界到位之前，其他仓继续在这台 VM 上跑，接受「agent 读得到生产配置」这个残余风险——依据是 jeffkit 对密钥暴露的判断；**源码仓就是生产系统本体的仓不在此列**。#36 不人工做掉，留作该仓重开时的金丝雀。
+
+**顺手了结的**
+
+- Super Loop 三个 PR 按叠放顺序合入（#3 底分支 → #1 运行台账 → #2 任务工具协议；主干 `a20f631`，129 个测试过）。该仓没有 CI，合并依据只有本地测试。
+- tunely dependabot：8 个全绿的 squash 合入（actions/checkout、setup-uv、tokio、toml、@types/node、undici-types、typescript、ws，其中 undici-types 的 #43 与 #47 撞了锁文件、由 dependabot 变基后再合）。合不了的三个都有明确原因：#40（setup-buildx-action）改了 workflow 文件，本机 `gh` 令牌没有 `workflow` 权限，被 GitHub 拒绝；#48（undici 8）要 Node ≥22.19，而 CI 的 TypeScript 作业在 Node 20；#14 / #8（rust 的 rand 0.10、tokio-tungstenite 0.30）编译不过，要专门迁移，不交给自动化。#28 关（被 #48 取代）。合并后主干 CI（test / docker / pypi）全绿。另：管线落地提交触发的 `pypi` 工作流没有发新版本（PyPI 仍是 0.12.0，版本比对门起作用）。
+- tunely#33 关单（not planned）：环境问题，不是仓库缺陷——锁定环境单跑 8 次 0 挂，系统 python 下 8 挂 4。
+- tunely#23 的事实更正：正文写「PyPI 最新 0.10.0、0.12 无 tag」是错的（当时用本机 pip 查，走的是同步滞后的内网镜像）。官方接口显示 PyPI 0.12.0 于 10-22 上传、`python-v0.12.0` 一直在。`ROLLING_UPGRADE.md` §4.3 按现状修订（PR #49）。
+- 心跳改回每 3 小时（有活动期）。
 ## 2026-12-26 下午：issue-keeper 金丝雀没过，还露出一个隔离缺口
 
 jeffkit 批准把 issue-keeper 作为下一仓（并发 1、金丝雀 #36「成功收尾的回评不带落地提交号」）。放行前按检查清单核对过，另做了三件事：门禁命令钉到部署在用的解释器并写进 `AGENTS.md`（issue-keeper PR #37）；12 条 10 月遗留的管线尝试分支改名归档；keeper 配置加绑定（带 `triage_notes`「只改源码与测试，不要动部署」与 `review_notes`「失败不得发带『已收尾』语义的回评、路径与密钥打码」）。
@@ -134,13 +168,13 @@ jeffkit 12-26 把五张挂起单的去留交给值守判断。逐张读正文并
 
 **当前遗留**：无。本轮 worktree / 本地分支 / run 目录已清；远端分支 `v2-pipeline-22-1225190247` 是流程自己推的，与早先的 `v2-pipeline-20-*` 一样留着。
 
-## 当前放行范围（2026-12-26 更新）
+## 当前放行范围（2026-12-27 更新）
 
 `self-improve-v2` 的发布形制是**评审通过、门禁通过后直接落 `main`**，不是开 PR。push main 会刷新 Docker 的 `main` 标签镜像；`pyproject` 版本号变了才发 PyPI（有版本比对门）。所以放进管线 = 允许它无人值守地改主干。
 
-**tunely**：#3、#4 已关（早在 09-29 就实现了，当时挂起是因为只看了标题；TS 客户端的 UDP 拆成 #37）。#21、#35 已关（修复分别是 PR #34、PR #38，合并为 `cfa0b9e`、`9194ab3`）。现在挂 `keeper-ignore` 的是 #23、#33、#37。
+**tunely**：#3、#4、#21、#35 已关（修复分别是 PR #34、#38）；#33 已关（环境问题，12-27）。tunely 现在**没有开放的单**（#37 于 12-27 00:15 放行作结构修复后的第一轮验证，已落地并验收关单）。
 
-**issue-keeper**：**已暂停（配额 0）**。12-26 只放过 #36（P2，收尾回评不带落地提交号）作金丝雀，没过；#16、#21、#22、#28、#29、#30、#38 都挂着。在 agent 的运行环境与生产隔离之前不要再派这个仓。放行前做过的准备仍然有效：门禁命令钉到部署 venv 并写进仓里的 `AGENTS.md`（issue-keeper PR #37），镜像克隆里 10 月遗留的 12 条管线尝试分支已改名归档到 `archive-stale-20261226/`。这个仓没有 CI，推主干不触发任何东西；keeper 的部署是手工的（到部署目录 `git pull` 后重启服务）。
+**issue-keeper**：**继续停派（配额 0）**。12-26 只放过 #36（P2，收尾回评不带落地提交号）作金丝雀，没过；#16、#21、#22、#28、#29、#30、#36、#38 都挂着。**重开条件 = 有一个真正的执行边界**（见「2026-12-27 凌晨」一节），在那之前不要派这个仓。放行前做过的准备仍然有效：门禁命令钉到部署 venv 并写进仓里的 `AGENTS.md`（issue-keeper PR #37），镜像克隆里 10 月遗留的 12 条管线尝试分支已改名归档到 `archive-stale-20261226/`。这个仓没有 CI，推主干不触发任何东西；keeper 的部署是手工的（到部署目录 `git pull` 后重启服务）。
 
 挂 `keeper-ignore` 的单摘掉标签即恢复派发（issue-keeper 还要先把配额改回 1）；**鉴权、发布链路上的单在评审加强之前不要摘**（理由见上一节）。
 
@@ -152,13 +186,15 @@ gh issue edit <N> -R jeffkit/tunely --remove-label keeper-ignore   # 放开某�
 
 **tunely**
 - #35（P1）登录限流按 IP 的桶可伪造、反代后全体共用：修复 PR #38（应用层只认连接对端、回环对端跳过来源维度、计数表设上限）。合并后 #21 才能重新验收。
-- #33（P2）`test_server_072_version` 在比 `uv.lock` 新的 starlette / anyio 下间歇卡死在 `TestClient.__exit__`。真实部署收到关停信号时是否同样卡住**未证实**。先在能复现的环境二分出是哪个包的版本差，再决定谁修。
-- #23：发布链 fail-open 已修（PR #36）；追溯 tag、PyPI 旧版本是否 yank 待 jeffkit。
-- #37：TS 客户端 UDP 支持（从 #4 拆出）。
+- ~~#33~~ 已关（12-27，not planned）：环境问题——锁定环境不挂，系统 python 下挂；不排期二分。
+- #23：发布链 fail-open 已修（PR #36）。正文两处事实 12-27 已更正（PyPI 早已是 0.12.0、`python-v0.12.0` tag 一直在），`docs/ROLLING_UPGRADE.md` §4.3 按现状修订（PR #49）。留给 jeffkit 的只有可选项：PyPI 0.10.0 要不要 yank、rust 0.5.0 要不要补 tag（推 `rust-v*` tag 会触发发布 workflow）。
+- ~~#37~~ 已落地并验收关单（12-27，`f57f4e8`）。结局：00:59:02 completed，全程 **42.5 分钟**——按旧的 30 分钟预算，它会在评审阶段被掐掉。实现分两个会话（第一个 200 步、1193 秒，到单会话步数上限被停；第二个 183 步、953 秒接着做完），门禁通过，评审 340 秒通过；第一次推主干被拒（我在它跑的时候合了一个 dependabot PR，主干前进了），流程自己 rebase、重跑门禁后直推成功（`f57f4e8`，15 个文件，+1083 / −25）。台账里三个会话等子智能体的时间都是 0，工具调用没有 `run_background` / `check_background`。
+
+**已验收关单**：逐条对照四条验收条件都成立——vitest 154 个全过（本机与生产 VM 各跑一遍）、`tsc --noEmit` 通过（VM）、端到端实跑通过（真实 py 服务端 × 真实 TS 客户端，三种载荷往返逐字节一致）、`0x03` 帧的跨语言已知向量与 python 编码逐字节一致。验收时发现三处小瑕疵（CHANGELOG 日期写错、一个未用常量、一处缺换行），PR #50 修。keeper 的收尾回评仍不带提交号（issue-keeper#36 那个问题）。
 
 **issue-keeper**
-- #38（P1）管线 agent 与生产 keeper 同机同用户，取证时读出了 console 管理密钥的字面值。要：轮换密钥、3 处字面值改环境变量引用、这个仓改派到隔离的 worker 或另一系统用户。
-- #36（P2，金丝雀）收尾回评不带落地提交号。**12-26 两轮都没落地**（见上面「下午」一节），没有可验收的东西；是等管线修好再跑、还是先人工做掉，待定。
+- #38（P1）管线 agent 与生产 keeper 同机同用户，取证时读出了 console 管理密钥的字面值。**12-27 决定**：轮换暂不做（jeffkit）；本仓继续停派，重开条件是有一个真正的执行边界（AGS 沙箱流，或独立系统用户的 worker）。recursive 的 `--sandbox policy` 不是读取边界，不能当解法。
+- #36（P2，金丝雀）收尾回评不带落地提交号。**12-26 两轮都没落地**（见「下午」一节）。**12-27 决定：不人工做掉，留作本仓重开时的金丝雀。**
 - #28（P1）`.github` 禁改双闸（#11）在现役派发路径上**没有消费者**：`self-improve-v2` 不收 `allow_github_paths`，发布节点直接 `git add -A`。现只剩评审 agent 与人工合并两道闸。
 - #30（P1）PRECHECK 不识别「脚本不存在」类契约漂移，坏门禁被当成代码失败送进 fix-loop，agent 会改仓库去迎合门禁。
 - #29（P2）旧 issue-pipeline flow 的 guard 看不到未跟踪的新文件。
@@ -170,27 +206,27 @@ gh issue edit <N> -R jeffkit/tunely --remove-label keeper-ignore   # 放开某�
 - 系统提示词硬编码 cargo 三门自检，对 Rust 不在根目录的仓是误导。
 - Bash 工具超时后不杀进程树，留下孤儿测试进程；节点级 4 次重试是即时重试，遇持续数分钟的限流必然耗尽。
 - Bash 工具超时的报错标成「瞬态传输失败，重试可能成功」，诱导 agent 重试一个卡死的命令。
-- **执行总预算是引擎的默认值 30 分钟**：plaita 在没人显式给超时时补 `execution_deadline_ms=1800000`，`self-improve-v2` 给实现节点配的 7200 秒因此够不着。读代码多的任务（tunely#26 两轮、issue-keeper#36 两轮）都撞在这条线上。
-- **`agent` 子智能体调用没有超时**（强推断，证据见上面「下午」一节）：子智能体的模型请求不返回时，主 agent 一直等到执行总预算把它掐掉。
+- ~~执行总预算是引擎的默认值 30 分钟~~ **已处理（12-27）**：worker drop-in `deadline.conf` 把 `PLAITA_EXECUTION_DEADLINE_SECONDS` 设为 7200。流程自己不声明总预算这一点仍在（源码在 recursive 仓），只是不再卡在 30 分钟。
+- **`agent` 子智能体调用没有超时**（强推断，证据见「下午」一节）：子智能体的模型请求不返回时，主 agent 一直等到执行总预算把它掐掉。管线侧已绕开（12-27）：agent 档案的工具白名单剔除 `run_background` / `check_background`（plaita-nodes#23）；根因未证实，仍在 recursive。
 
 **放量前必须面对**
 - 其余 13 仓仍绑沙箱流 `self-improve-v2-sbx`，而当前 worker 上的 plaita-nodes（main，v0.8.0）不含沙箱 driver——要么逐仓改走宿主流 `self-improve-v2`，要么先恢复沙箱路径。
 - console 上已发布的值守族 flow（`inflight-watch`、`disk-hygiene` 等）普遍早于仓内产物，需重新发布。
 - VM 直连 PyPI 只有 ~23KB/s，冷缓存下 `uv sync --locked` 塞不进 preflight 的 900 秒预算；换镜像会破坏 `--locked`（锁文件记录的是官方源）。现靠每日缓存预热规避，首个放量的仓要先手工预热一次（`CACHE_WARM_IGNORE_PAUSED=1 python3 ~/.issue-keeper/cache_warm.py`）。
 - plaita 仓有 6 个 2026-10-12 遗留的陈旧在途锚（`console-exec.json`，对应 issue 55 / 68 / 69 / 86 / 87 / 88），放量到 plaita 前要清。
-- **agent 的运行环境读不读得到生产凭据**（`~/.issue-keeper/`、`~/.plaita-console/`、`/etc/plaita/`）。现在生产 VM 上的 worker 以生产用户跑 agent，全读得到。
+- **agent 的运行环境读不读得到生产凭据**（`~/.issue-keeper/`、`~/.plaita-console/`、`/etc/plaita/`）。现在生产 VM 上的 worker 以生产用户跑 agent，全读得到。12-27 的取舍：其他仓继续在这台 VM 上跑，接受这个残余风险（jeffkit 认为密钥暴露暂时可接受）；源码仓就是生产系统本体的仓（issue-keeper）不在其列。
 - 进仓 agent 会照仓内说明文件里的命令自测。放量的仓若说明文件写的是裸 `python` / `pytest`，agent 可能落到系统 python（见「agent 自测陷阱」）——放量前逐仓看一眼说明文件与 `.venv` / `uv` 约定。
 
 **待 jeffkit 拍板**
 - issue-keeper 之后放哪个仓；鉴权、发布链路上的单何时恢复无人值守（前提是评审加强，见「2026-12-26」一节）。
-- tunely#23 的余项：补哪些追溯 tag、PyPI 旧版本是否 yank。
-- VM 用户目录那 81 个包的去留（先留着，等 tunely#33 定位完再清）。
+- tunely 的几个小决定：PyPI 0.10.0 要不要 yank、rust 0.5.0 要不要补 tag；undici 8（PR #48）要不要把 TS 客户端的 Node 下限抬到 22.19；rust 的 rand 0.10 / tokio-tungstenite 0.30（dependabot #14 / #8）要不要迁。
+- VM 用户目录那 81 个包的去留（归属不明；tunely#33 已按环境问题关单，不再有「等定位」的理由）。
 - ~~五张 `keeper-ignore` 放不放、super-loop 远端仓与登记~~ → 12-26 已处理（#21 放行后验收不通过；#3 / #4 已关；远端仓 `jeffkit/super-loop` 已建、大仓 PR #20 已合）。
 - lavs#24（changesets 发版 PR，合并即发 npm）、ilink-hub#25（与 main 冲突）。
 - 是否恢复值守自动化（ZCode 三班 + `*.disabled-pipeline-stop-20261012` 那一组）。
-- **密钥轮换**：12-25 两次误露（console `providers.json` 的 apiKey、`/etc/plaita/secrets.env`，涉及 E2B、GLM、console 管理密钥、Redis 口令）；12-26 console 管理密钥又被管线 agent 读出发往模型服务商（issue-keeper#38）。
-- issue-keeper 仓的派发去向（隔离 worker / 另一系统用户），以及 #36 怎么收。
-- 管线的两个结构性修复怎么排：`self-improve-v2` 显式设置执行总预算；recursive 的子智能体调用加超时或在管线里禁用子智能体。
+- ~~密钥轮换~~ → 12-27 jeffkit：暂时不需要。密钥暴露的记录仍在（12-25 两次误露；12-26 console 管理密钥被管线 agent 读出发往模型服务商，issue-keeper#38）。
+- ~~issue-keeper 仓的派发去向、#36 怎么收~~ → 12-27 已定：继续停派，重开条件 = 真边界；#36 留作金丝雀。
+- ~~管线的两个结构性修复~~ → 12-27 已上线（见「2026-12-27 凌晨」一节）。
 
 ## 放量到下一仓的检查清单
 
@@ -205,4 +241,4 @@ gh issue edit <N> -R jeffkit/tunely --remove-label keeper-ignore   # 放开某�
 9. 收尾后核对 issue 上的收尾评论与实际是否一致。成功的落主干执行评论里只有 `status=done` 与落地方式，不带提交号，以 `git log origin/main` 和 console 的 execution 记录为准。
 10. 盯一下 agent 的自测命令：若出现「同一个命令反复超时」，先查是不是环境陷阱（落到了系统解释器），不要先调超时。
 11. **agent 在哪台机器、以哪个用户跑，读不读得到生产凭据**（`~/.issue-keeper/`、`~/.plaita-console/`、`/etc/plaita/`）。读得到就不要派，或者先隔离。源码仓就是生产系统本体的仓尤其要紧。
-12. agent 有没有子智能体工具。有的话，它转包出去的时间算在预算里，而引擎和台账看不到子智能体在做什么；盯的时候看到「零文件、零子进程、零 CPU + 一条 ESTABLISHED 连接」，就是在等一个不会回来的请求。
+12. agent 有没有子智能体工具。**管线 agent 现在没有了**（12-27 起：agent 档案的工具白名单剔除了 `run_background` / `check_background`）。换 agent 档案、升级 recursive 或新增执行环境后要复核——看真跑的进程参数里有没有 `--allow-tools`，别看 `recursive tools`（它打印的是未过滤的注册表）。盯的时候看到「零文件、零子进程、零 CPU + 一条 ESTABLISHED 连接」，就是在等一个不会回来的请求。
