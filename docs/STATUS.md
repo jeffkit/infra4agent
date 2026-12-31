@@ -9,13 +9,13 @@
 
 **2026-12-26 更新**：tunely 的 #24 / #26 已落地并验收关单；#21 放行后落地了，但带着一处认证回归、验收不通过（见下面「2026-12-26」一节），由此定了规矩：**鉴权、发布链路上的单在评审加强之前不交给管线**。issue-keeper 的金丝雀 #36 **没有通过**：两轮都卡在「实现 agent 等自己派出的子智能体」，各撞一次 30 分钟执行总预算，什么都没落地；过程中还查出 **agent 读得到生产 keeper 的密钥**（issue-keeper#38）。该仓的派发配额已在 14:14 收回为 0，管线回到空转。
 
-**2026-12-27 更新**：管线的两个结构性问题已处理——agent 不再带后台子智能体工具（管线里绕开，根因仍在 recursive），执行总预算从 30 分钟放宽到 2 小时；issue-keeper 仓的去向已定：**继续停派，重开条件是有一个真正的执行边界**（recursive 的 `--sandbox policy` 查过，不是读取边界）。密钥轮换 jeffkit 定了暂时不做。**当晚**把这条边界所需的能力部署到了生产 worker：沙箱执行子系统 + 腾讯云 AGS driver（plaita-nodes PR #25）——**已部署、契约套件真跑通过，但还没有拿一张真实单跑过**；12-28 查实第一次实跑只能是 plaita，等 jeffkit 点头（见「2026-12-27 晚」）。管线当前仍是 **tunely 单仓、空转**。
+**2026-12-27 更新**：管线的两个结构性问题已处理——agent 不再带后台子智能体工具（管线里绕开，根因仍在 recursive），执行总预算从 30 分钟放宽到 2 小时；issue-keeper 仓的去向已定：**继续停派，重开条件是有一个真正的执行边界**（recursive 的 `--sandbox policy` 查过，不是读取边界）。密钥轮换 jeffkit 定了暂时不做。**当晚**把这条边界所需的能力部署到了生产 worker：沙箱执行子系统 + 腾讯云 AGS driver（plaita-nodes PR #25）——**已部署、契约套件真跑通过，但还没有拿一张真实单跑过**；12-28 查实第一次实跑只能是 plaita，等 jeffkit 点头（见「2026-12-27 晚：沙箱执行能力」一节）。管线当前仍是 **tunely 单仓、空转**。
 
 ## 什么在跑、什么停着
 
 | 组件 | 位置 | 状态（2026-12-25） | 备注 |
 |---|---|---|---|
-| plaita console | tcloud_gz `:8323` | 运行，进程加载的是 main `19c3cca`（v0.6.3）；⚠️ VM 检出 12-25 起停在 PR #358 的分支上，下次重启会带上它（见「2026-12-27 晚」末） | DB 迁移到 `0004_outbox_drift_count`；前端产物未重建 |
+| plaita console | tcloud_gz `:8323` | 运行，进程加载的是 main `19c3cca`（v0.6.3）；⚠️ VM 检出 12-25 起停在 PR #358 的分支上，下次重启会带上它（见「2026-12-27 晚：沙箱执行能力」一节末） | DB 迁移到 `0004_outbox_drift_count`；前端产物未重建 |
 | plaita flow worker | tcloud_gz `plaita-flow-worker@tcg1` | 运行，并发 1，队列 `plaita:flow:queue:v2`，已设开机自启；执行总预算 7200s（drop-in `deadline.conf`，12-27 起）；plaita-nodes `976565c`（含沙箱子系统，四个 driver：ags / docker / krunvm / ssh，12-27 20:28 起） | 拒跑名单 `recursive, ilink-hub, im-agentproc, agentproc, plaita-nodes`（按仓名生效，不分宿主流还是沙箱流）；agent 档案的工具白名单不含后台子智能体（12-27 起）；沙箱路径已部署但未经真实执行 |
 | issue-keeper 守护进程 | tcloud_gz `issue-keeper-worker` | 运行，main `6222867` | 派发权在 flow（`pipeline_dispatch_owner: flow`），自身只轮询与收尾 |
 | issue-keeper HTTP API | tcloud_gz `:8324` | 运行 | 未改动 |
@@ -94,7 +94,7 @@ jeffkit 12-26 晚：「C 的密钥轮换暂时不需要，其他的你来决定�
 
 **顺手了结的**
 
-- Super Loop 三个 PR 按叠放顺序合入（#3 底分支 → #1 运行台账 → #2 任务工具协议；主干 `a20f631`，129 个测试过）。该仓没有 CI，合并依据只有本地测试。（后续见「2026-12-27 晚」一节。）
+- Super Loop 三个 PR 按叠放顺序合入（#3 底分支 → #1 运行台账 → #2 任务工具协议；主干 `a20f631`，129 个测试过）。该仓没有 CI，合并依据只有本地测试。（后续见「2026-12-27 晚 ～ 12-30」一节。）
 - tunely dependabot：8 个全绿的 squash 合入（actions/checkout、setup-uv、tokio、toml、@types/node、undici-types、typescript、ws，其中 undici-types 的 #43 与 #47 撞了锁文件、由 dependabot 变基后再合）。合不了的三个都有明确原因：#40（setup-buildx-action）改了 workflow 文件，本机 `gh` 令牌没有 `workflow` 权限，被 GitHub 拒绝；#48（undici 8）要 Node ≥22.19，而 CI 的 TypeScript 作业在 Node 20；#14 / #8（rust 的 rand 0.10、tokio-tungstenite 0.30）编译不过，要专门迁移，不交给自动化。#28 关（被 #48 取代）。合并后主干 CI（test / docker / pypi）全绿。另：管线落地提交触发的 `pypi` 工作流没有发新版本（PyPI 仍是 0.12.0，版本比对门起作用）。
 - tunely#33 关单（not planned）：环境问题，不是仓库缺陷——锁定环境单跑 8 次 0 挂，系统 python 下 8 挂 4。
 - tunely#23 的事实更正：正文写「PyPI 最新 0.10.0、0.12 无 tag」是错的（当时用本机 pip 查，走的是同步滞后的内网镜像）。官方接口显示 PyPI 0.12.0 于 10-22 上传、`python-v0.12.0` 一直在。`ROLLING_UPGRADE.md` §4.3 按现状修订（PR #49）。
@@ -257,7 +257,7 @@ gh issue edit <N> -R jeffkit/tunely --remove-label keeper-ignore   # 放开某�
 - **`agent` 子智能体调用没有超时**（强推断，证据见「下午」一节）：子智能体的模型请求不返回时，主 agent 一直等到执行总预算把它掐掉。管线侧已绕开（12-27）：agent 档案的工具白名单剔除 `run_background` / `check_background`（plaita-nodes#23）；根因未证实，仍在 recursive。
 
 **放量前必须面对**
-- ~~其余 13 仓仍绑沙箱流，而 worker 不含沙箱 driver~~ → 12-27 晚已恢复沙箱路径（plaita-nodes PR #25，worker 上四个 driver，见「2026-12-27 晚」），**但还没拿真实单跑过**；AGS 模板里没有 node / uv / pnpm / cargo，门禁用到这些工具链的仓在沙箱里跑不了；干净沙箱里也没有 ruff / pytest-cov / 各仓自己的依赖——门禁要先在沙箱里装依赖；拒跑名单上的 5 个重仓在本机 worker 恢复前没有 worker。放量到任何一个绑沙箱流的仓之前，先完成一次实跑验证。
+- ~~其余 13 仓仍绑沙箱流，而 worker 不含沙箱 driver~~ → 12-27 晚已恢复沙箱路径（plaita-nodes PR #25，worker 上四个 driver，见「2026-12-27 晚：沙箱执行能力」一节），**但还没拿真实单跑过**；AGS 模板里没有 node / uv / pnpm / cargo，门禁用到这些工具链的仓在沙箱里跑不了；干净沙箱里也没有 ruff / pytest-cov / 各仓自己的依赖——门禁要先在沙箱里装依赖；拒跑名单上的 5 个重仓在本机 worker 恢复前没有 worker。放量到任何一个绑沙箱流的仓之前，先完成一次实跑验证。
 - console 上已发布的值守族 flow（`inflight-watch`、`disk-hygiene` 等）普遍早于仓内产物，需重新发布。
 - VM 直连 PyPI 只有 ~23KB/s，冷缓存下 `uv sync --locked` 塞不进 preflight 的 900 秒预算；换镜像会破坏 `--locked`（锁文件记录的是官方源）。现靠每日缓存预热规避，首个放量的仓要先手工预热一次（`CACHE_WARM_IGNORE_PAUSED=1 python3 ~/.issue-keeper/cache_warm.py`）。
 - plaita 仓有 6 个 2026-10-12 遗留的陈旧在途锚（`console-exec.json`，对应 issue 55 / 68 / 69 / 86 / 87 / 88），放量到 plaita 前要清。
@@ -265,7 +265,7 @@ gh issue edit <N> -R jeffkit/tunely --remove-label keeper-ignore   # 放开某�
 - 进仓 agent 会照仓内说明文件里的命令自测。放量的仓若说明文件写的是裸 `python` / `pytest`，agent 可能落到系统 python（见「agent 自测陷阱」）——放量前逐仓看一眼说明文件与 `.venv` / `uv` 约定。
 
 **待 jeffkit 拍板**
-- **沙箱流程的第一次实跑**：只能是 plaita（理由与候选单见「2026-12-27 晚」）——要不要按建议的 #350 / #347 钉单；三件准备（清陈旧在途锚、门禁加安装前缀、配额 0→1）由谁做。跑通之后 issue-keeper 才谈得上重开。
+- **沙箱流程的第一次实跑**：只能是 plaita（理由与候选单见「2026-12-27 晚：沙箱执行能力」一节）——要不要按建议的 #350 / #347 钉单；三件准备（清陈旧在途锚、门禁加安装前缀、配额 0→1）由谁做。跑通之后 issue-keeper 才谈得上重开。
 - **本机 Mac worker 是否只跑沙箱流**（用拒跑名单把 tunely / issue-keeper 挡在本机之外）；其余四项准备是纯技术动作。
 - **VM 的 plaita 检出**停在 PR #358 的分支上（12-25 起）：下次 console 重启会把未合并分支带上线——合并 #358 后快进回 main，或把检出切回 main。
 - issue-keeper 之后放哪个仓；鉴权、发布链路上的单何时恢复无人值守（前提是评审加强，见「2026-12-26」一节）。
