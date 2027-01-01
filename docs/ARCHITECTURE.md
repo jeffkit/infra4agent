@@ -150,7 +150,7 @@ flowchart TB
 | `plaita-nodes` | plaita-nodes | plaita 通用节点集（22 节点）：Agent/LLM/决策原子（agentrun/llm/decision）· 流程控制（gate/rate_limit/report/hitl/hitl_await）· 出害口（github_comment/git_publish/notify/writefile/parse_json）· 凭据化连接器（api_request/generic_webhook/sql_query/email_send + IM webhook×4） | 编排插件（节点层） |
 | `monarbor` | Monarbor | **本大仓自身的命令行工具**：一个 `mona.yaml` 管全部子仓（list/status/clone/pull/exec/checkout/add）；嵌套扫描加固与 `doctor` 文档断言命令已入库（`756a08a`），nightly 部署单元见仓内 `deploy/` | 大仓工具（管理本仓自身） |
 | `hollow` | Hollow | AI 同僚的树洞：不属于工作管线的 MCP 心灵驿站（whisper/listen/rest/forget 四工具 + 人读 CLI；PyPI hollow-mcp / npm treehole-mcp-server@2 双渠道，`~/.hollow/whispers.jsonl` 单一数据契约） | 协同（非管线） |
-| `super-loop` | Super Loop | 任务驱动的多 Agent 协同调度系统：给一个 Project 把 Loop 设计一次、任务反复跑。Task 时间线是唯一协同界面，agent 只能经任务工具（MCP，由任务中心校验）推进 Task；single/mesh/leader 三形态、嵌套串/并行，委派默认在 agent 回合内完成（`delegation_mode` 可改为回合结束再唤起），任务树有深度/数量/并发/时间上限；Supervisor 看多次运行的台账诊断 Loop，改动经项目任务集回放、不差于现版才采纳。flow 形态已冻结（工作流走 plaita）。agent 一律经 `agentproc` 启动（Hub `claude-code` profile 的本地补丁副本才能挂 MCP：`super_loop/agentproc_profile.py`，缺口见 jeffkit/agentproc#39、#40）。 | 编排 / 协同 |
+| `super-loop` | Super Loop | 任务驱动的多 Agent 协同调度系统：给一个 Project 把 Loop 设计一次、任务反复跑。Task 时间线是唯一协同界面，agent 只能经任务工具（MCP，由任务中心校验）推进 Task；single/mesh/leader 三形态、嵌套串/并行，委派默认在 agent 回合内完成（`delegation_mode` 可改为回合结束再唤起），任务树有深度/数量/并发/时间上限；**完成要经环自己的检查**（开工时记下工作区定义了什么，定义被挪走 / 文件被删就拒绝完成；项目可声明检查命令由环来跑）；拿到任务工具的 agent 不用 CLI 自带的子智能体工具；Supervisor 看多次运行的台账诊断 Loop，改动经项目任务集回放、不差于现版才采纳。flow 形态已冻结（工作流走 plaita）。agent 一律经 `agentproc` 启动（Hub `claude-code` profile 的本地补丁副本才能挂 MCP：`super_loop/agentproc_profile.py`，缺口见 jeffkit/agentproc#39、#40）。 | 编排 / 协同 |
 
 ---
 
